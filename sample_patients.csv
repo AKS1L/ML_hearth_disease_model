@@ -1,0 +1,6 @@
+BMI,Smoking,AlcoholDrinking,Stroke,PhysicalHealth,MentalHealth,DiffWalking,Sex,AgeCategory,Race,Diabetic,PhysicalActivity,GenHealth,SleepTime,Asthma,KidneyDisease,SkinCancer
+22.4,No,No,No,0,2,No,Female,25-29,White,No,Yes,Excellent,8,No,No,No
+31.8,Yes,No,Yes,20,5,Yes,Male,80+,White,Yes,No,Poor,6,No,Yes,Yes
+27.1,No,No,No,0,0,No,Male,45-49,Hispanic,No,Yes,Very good,7,No,No,No
+35.6,Yes,No,No,10,15,Yes,Female,70-74,Black,Yes,No,Fair,5,Yes,No,No
+24.9,Yes,Yes,No,2,0,No,Male,60-64,Other,Prediabetes,Yes,Good,7,No,No,No

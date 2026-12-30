@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heart disease prediction</title>
+<style>
+  :root { --ink:#1d2730; --muted:#5b6872; --line:#d5dce1; --bg:#f4f6f7; --card:#fff; --main:#0f5c6e; --yes:#a8322d; --yes-bg:#fbeae9; --warn-bg:#fff4d6; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 "Segoe UI",system-ui,sans-serif; }
+  main { max-width:960px; margin:0 auto; padding:40px 20px 64px; }
+  h1 { font-size:30px; line-height:1.2; margin:0 0 8px; }
+  p { margin:0 0 16px; }
+  .muted { color:var(--muted); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:24px; margin-top:24px; }
+  .drop { display:block; border:2px dashed #9fb0b9; border-radius:8px; padding:36px 16px; text-align:center; cursor:pointer; overflow-wrap:anywhere; }
+  .drop.over, .drop:hover { border-color:var(--main); background:#eef5f7; }
+  .drop:focus-within { outline:3px solid #7fb4c1; outline-offset:2px; }
+  .drop input { position:absolute; opacity:0; width:1px; height:1px; }
+  .actions { display:flex; flex-wrap:wrap; gap:12px 20px; align-items:center; margin-top:16px; }
+  .btn { display:inline-block; background:var(--main); color:#fff; border:0; border-radius:6px; padding:11px 20px; font:inherit; font-weight:600; line-height:1.3; cursor:pointer; text-decoration:none; }
+  .btn:hover { background:#0a4553; }
+  .btn:disabled { background:#8a979e; cursor:not-allowed; }
+  .btn:focus-visible, a:focus-visible, summary:focus-visible { outline:3px solid #7fb4c1; outline-offset:2px; }
+  a { color:var(--main); }
+  .msg { border-radius:6px; padding:12px 16px; margin-top:16px; }
+  .warn { background:var(--warn-bg); }
+  .error { background:var(--yes-bg); color:#7d211d; }
+  .counts { display:flex; flex-wrap:wrap; gap:12px 40px; margin:0 0 20px; }
+  .counts dt { color:var(--muted); }
+  .counts dd { margin:0; font-size:28px; font-weight:600; font-variant-numeric:tabular-nums; }
+  .scroll { overflow:auto; max-height:440px; border:1px solid var(--line); border-radius:6px; margin-top:20px; }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th, td { padding:8px 12px; text-align:left; white-space:nowrap; border-bottom:1px solid var(--line); }
+  .scroll th { position:sticky; top:0; background:#e9eef0; }
+  td.yes { color:var(--yes); background:var(--yes-bg); font-weight:600; }
+  td.no { font-weight:600; }
+  .vars td:last-child { white-space:normal; }
+  summary { cursor:pointer; font-weight:600; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Heart disease prediction</h1>
+  <p class="muted">Import a CSV of patients. The trained model answers Yes or No for each row, and you export the result as a CSV.</p>
+
+  {% if not model_ready %}
+  <div class="msg warn"><strong>No trained model yet.</strong> Run 03_modeling.ipynb to the end, then put {{ model_name }} next to app.py and reload this page.</div>
+  {% endif %}
+
+  <form class="card" id="form">
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept=".csv,text/csv">
+      <strong id="filename">Choose a CSV file</strong><br>
+      <span class="muted">or drop it here</span>
+    </label>
+    <div class="actions">
+      <button class="btn" id="go" disabled>Predict</button>
+      <a href="/sample">Download an example CSV</a>
+    </div>
+    <div class="msg error" id="error" role="alert" hidden></div>
+  </form>
+
+  <section class="card" id="result" aria-live="polite" hidden>
+    <dl class="counts">
+      <div><dt>Rows</dt><dd id="total"></dd></div>
+      <div><dt>Heart disease: Yes</dt><dd id="yes"></dd></div>
+      <div><dt>Heart disease: No</dt><dd id="no"></dd></div>
+      <div id="skippedBox"><dt>Not predicted</dt><dd id="skipped"></dd></div>
+    </dl>
+    <p id="skippedText">Rows with a missing or invalid value have no prediction. The PredictionNote column names the values to fix.</p>
+    <a class="btn" id="download">Export CSV</a>
+    <div class="scroll" tabindex="0" aria-label="Preview of the results"><table><thead id="head"></thead><tbody id="body"></tbody></table></div>
+    <p class="muted" id="previewText" style="margin:8px 0 0"></p>
+  </section>
+
+  <details class="card">
+    <summary>Columns your CSV needs</summary>
+    <p style="margin-top:12px">You can also import the original survey file (columns such as _BMI5 and SMOKE100). Its codes are converted automatically.</p>
+    <table class="vars">
+      <thead><tr><th>Column</th><th>Accepted values</th></tr></thead>
+      <tbody>{% for name, values in variables %}<tr><td>{{ name }}</td><td>{{ values }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </details>
+
+  <p class="muted" style="margin-top:24px">Student project based on survey data. This is not a medical diagnosis.</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const modelReady = {{ model_ready|tojson }};
+let file = null;
+
+function choose(f) {
+  if (!f) return;
+  file = f;
+  $('filename').textContent = f.name;
+  $('go').disabled = !modelReady;
+  $('error').hidden = $('result').hidden = true;
+}
+$('file').onchange = e => choose(e.target.files[0]);
+$('drop').ondragover = e => { e.preventDefault(); $('drop').classList.add('over'); };
+$('drop').ondragleave = () => $('drop').classList.remove('over');
+$('drop').ondrop = e => { e.preventDefault(); $('drop').classList.remove('over'); choose(e.dataTransfer.files[0]); };
+
+function cell(tag, text, cls) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  if (cls) el.className = cls;
+  return el;
+}
+
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  if (!file) return;
+  $('go').disabled = true;
+  $('go').textContent = 'Predicting…';
+  $('error').hidden = $('result').hidden = true;
+  try {
+    const body = new FormData();
+    body.append('file', file);
+    const res = await fetch('/predict', { method: 'POST', body });
+    const data = await res.json().catch(() => ({ error: 'The prediction failed. See the terminal running app.py for details.' }));
+    if (!res.ok) throw new Error(data.error);
+    for (const k of ['total', 'yes', 'no', 'skipped']) $(k).textContent = data[k].toLocaleString('en');
+    $('skippedBox').hidden = $('skippedText').hidden = !data.skipped;
+    $('download').href = '/download/' + data.token;
+    const head = document.createElement('tr');
+    head.append(...data.columns.map(c => cell('th', c)));
+    $('head').replaceChildren(head);
+    $('body').replaceChildren(...data.rows.map(r => {
+      const tr = document.createElement('tr');
+      tr.append(...r.map((v, i) => cell('td', v, i === 0 ? v.toLowerCase() : '')));
+      return tr;
+    }));
+    $('previewText').textContent = data.total > data.rows.length
+      ? `Showing the first ${data.rows.length} rows. The export contains all of them.` : '';
+    $('result').hidden = false;
+  } catch (err) {
+    $('error').textContent = err instanceof TypeError ? 'The app is not responding. Check that app.py is still running.' : err.message;
+    $('error').hidden = false;
+  }
+  $('go').disabled = false;
+  $('go').textContent = 'Predict';
+};
+</script>
+</body>
+</html>
